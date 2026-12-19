@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pink Lily · Nocturne</title>
+<style>body{margin:0;background:#060411;overflow:hidden}canvas{display:block;width:100vw;height:100dvh;touch-action:none}</style>
+</head>
+<body>
+<canvas aria-label="A luminous pink lily floating over rippling water. Move to tilt, tap for sparks, space to pause.">
+</canvas>
+<script>
+const C=document.querySelector('canvas'),c=C.getContext('2d',{alpha:false}),{sin,cos,PI,pow,abs,sqrt}=Math,T=PI*2;
+const mirror=document.createElement('canvas');
+let W,H,S,mx=0,my=0,tx=0,ty=0,seed,burst=-10,clock=0,paused=false;
+
+function size() {
+  S=Math.min(devicePixelRatio,1800/Math.min(innerWidth,innerHeight));
+  W=C.width=innerWidth*S;
+  H=C.height=innerHeight*S;
+  S=Math.min(W/1000,H/1180);
+  mirror.width=W;
+  mirror.height=H
+}
+size();
+onresize=()=> {
+  size();
+  draw(clock)
+};
+
+function r() {
+  return (seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
+}
+
+function halo(x,y,w,h,col,a) {
+  c.save();
+  c.translate(x,y);
+  c.scale(w,h);
+  let g=c.createRadialGradient(0,0,0,0,0,1);
+  g.addColorStop(0,col);
+  g.addColorStop(1,col+'00');
+  c.globalAlpha=a;
+  c.fillStyle=g;
+  c.fillRect(-1,-1,2,2);
+  c.restore()
+}
+
+function line(p,col,a,w) {
+  c.globalAlpha=a;
+  c.strokeStyle=col;
+  c.lineWidth=w;
+  c.beginPath();
+  for(let q of p)c.lineTo(...q);
+  c.stroke()
+}
+
+function star(x,y,b,k='#ffbb87') {
+  halo(x,y,b*7,b*7,k,.32);
+  halo(x,y,b*3,b*3,k,.85);
+  c.globalAlpha=1;
+  c.fillStyle='#fff6d7';
+  c.beginPath();
+  c.arc(x,y,b*.7,0,T);
+  c.fill();
+  if(b>1.65) {
+    halo(x,y,b*11,b*.35,k,.7);
+    halo(x,y,b*.35,b*9,k,.7)
+  }
+}
+
+function draw(t) {
+  // Inclination and roll keep the flower facing up and to the right.
+  let u=T*t/12,roll=.43+.058*sin(u)+mx*.19,ry=1.04+.049*cos(u)+my*.14;
+
+  function P(x,y,z) {
+    const Y=y*cos(ry)-z*sin(ry), Z=y*sin(ry)+z*cos(ry),f=2100/(2100-Z);
+    return [(x*cos(roll)-Y*sin(roll))*f,(Y*cos(roll)+x*sin(roll))*f]
+  }
+  c.setTransform(S,0,0,S,W/2,H/2-68*S);
+  c.globalCompositeOperation='source-over';
+  c.globalAlpha=1;
+  c.fillStyle='#050410';
+  c.fillRect(-W/S,-H/S,2*W/S,2*H/S);
+  c.globalCompositeOperation='lighter';
+  c.lineCap='round';
+  halo(-100,10,660,670,'#39112d',.65);
+  halo(135,300,510,420,'#102454',.38);
+  seed=67;
+  for(let i=0; i<300; i++) {
+    let x=r()*1500-750,y=520-((r()*1380+t*115)%1380),b=r(),a=.5+.5*sin(u*3+i);
+    x+=32*sin(u+i);
+    if(i%13==0)halo(x,y,10*b,10*b,'#ff808e',.11*a);
+    else halo(x,y,2*b,2*b,'#ffd0ae',a*.65)
+  }
+  let base=382;
+  halo(-65,base,390,42,'#9964ff',.26);
+  for(let i=0; i<32; i++) {
+    let a=r()*T,d=r()*92,p=[];
+    for(let j=0; j<=60; j++) {
+      let f=j/60;
+      p.push([-70*f+sin(f*PI)*(-21+mx*50)+d*sin(a+f*3+u)*sin(PI*f)**.78,base*f])
+    }
+    line(p,i%4?'#86bcff':'#ffaade',r()*.52,.51+r());
+  }
+  halo(-70,base,85,13,'#94ddff',.9);
+  for(let i=0; i<150; i++) {
+    let f=r(),x=-70+(r()-.5)*260*f;
+    halo(x,base-f*r()*42,2.8,2.8,'#9cdcff',r()*.7)
+  }
+  // Six swept petal surfaces with translucent veins.
+
+  function petal(i) {
+    seed=768+i*497;
+    let a=(-95+i*60+[0,4,1,0,-2,-6][i])*PI/180+.065*sin(u),A=cos(a),B=sin(a),L=[425,433,426,382,407,442][i],D=i%2?136:116;
+    let bend=sin(u+i*1.13)*19+13*cos(u)+my*23;
+
+    function V(s,v) {
+      let wave=sin(s*PI),w=D*pow(Math.max(0,wave),.79)*(.76+.38*s)*(1+.035*sin(22*s+i)+.025*sin(36*s+2*i)),b=w*v+23*s*s*sin(i*7+1)+13*wave*sin(5*s+i);
+      let h=(i%2?139:108)*sin(s*2.92)+bend*s*s+(i===0?115:43)*s**11+wave*(54*v*v+v*32*sin(s*5+i)+9*abs(v)**4*sin(39*s+i+v)+7*Math.exp(-abs(v)*20))-43*s**5;
+      let d=L*(s+.057*sin(s*PI)-.026*s**9)-19*v*v*wave;
+      return P(d*A-b*B,d*B+b*A,h)
+    }
+    let grid=[];
+    for(let j=0; j<=90; j++) {
+      let row=[];
+      for(let k=0; k<=80; k++)row.push(V(j/90,k/40-1));
+      grid.push(row)
+    }
+    for(let k=0; k<80; k++) {
+      let v=abs(k/40-1),p=grid.map(q=>q[k]),q=grid.map(q=>q[k+1]);
+      c.beginPath();
+      for(let l of p.concat(q.reverse()))c.lineTo(...l);
+      let g=c.createLinearGradient(0,0,...p[90]);
+      g.addColorStop(0,'#ffc27c');
+      g.addColorStop(.19,'#ff487d');
+      g.addColorStop(.55,'#df1a62');
+      g.addColorStop(.91,'#ff85b9');
+      g.addColorStop(1,'#ffcacf');
+      c.fillStyle=g;
+      c.globalAlpha=.19+.25*pow(v,4)+.44*Math.exp(-v*5);
+      c.fill();
+      line(p,v>.76?'#ffabc8':'#ff5285',.05+r()*.17,1.15)
+    }
+    for(let k=0; k<143; k++) {
+      let v=2*r()-1,s0=r()*.32,end=.52+r()*.48,p=[],ph=r()*6;
+      for(let j=0; j<=49; j++) {
+        let s=s0+(end-s0)*j/49;
+        p.push(V(s,v*(.52+.48*s)+.012*sin(15*s+ph)))
+      }
+      line(p,k%3?'#ff97bf':'#fff0d1',r()**3*.43+.026,.32+r()*.69)
+    }
+    for(let v of [-1,0,1]) {
+      let p=grid.map(q=>q[40+40*v]);
+      line(p,'#ff4489',.12,6);
+      line(p,'#ff95ac',.38,1.85);
+      line(p,'#fff3cf',.77,.76);
+      for(let j=0; j<40; j++) {
+        let s=r(),b=r()**5*(1+sin(u*4+j)*.65);
+        if(b>.19)star(...V(s,v),b,'#ffabc8')
+      }
+    }
+    for(let j=0; j<590; j++) {
+      let s=r(),v=r()*2-1,[x,y]=V(s,v);
+      c.fillStyle=j%4?'#ffc5d8':'#fff0bd';
+      c.globalAlpha=r()*.7;
+      c.fillRect(x,y,.96,.96)
+    }
+    for(let j=0; j<78; j++) {
+      let s=.18+.43*r(),v=(r()>.5?1:-1)*(.08+.58*r()),p=V(s,v);
+      line([p,V(s+.005+r()*.009,v)],'#ffad84',.32+r()*.48,1+r()*1.55)
+    }
+    let f=(u/T+i*.23)%1;
+    star(...V(f,.84*sin(i*3)),2*sin(PI*f),'#ffcccf')
+  }
+  for(let i of [0,5,1,4,2,3])petal(i);
+  halo(0,0,115,98,'#ff5935',.65);
+  halo(0,0,56,46,'#ffcf76',.96);
+  seed=234;
+  for(let i=0; i<7; i++) {
+    let a=i*T/6+.25,rad=i===6?10:76+14*sin(i*13),h=i===6?320:244+28*cos(i*4),p=[];
+    for(let j=0; j<=48; j++) {
+      let f=j/48,d=rad*f**1.68;
+      p.push(P(d*cos(a)+9*f*sin(u*2+i),d*sin(a),h*f))
+    }
+    line(p,'#ff742a',.48,8);
+    line(p,'#ffc35b',.99,3.4);
+    line(p,'#fff8ca',.94,1.25);
+    let [x,y]=p[48];
+    c.save();
+    c.translate(x,y);
+    c.rotate(a+.38);
+    halo(0,0,38,22,'#ff7e14',.44);
+    let l=i===6?7:20;
+    c.globalCompositeOperation='source-over';
+    c.fillStyle='#9d491b';
+    c.globalAlpha=.98;
+    c.beginPath();
+    c.ellipse(0,0,l,7.3,0,0,T);
+    c.fill();
+    c.globalCompositeOperation='lighter';
+    for(let j=0; j<120; j++) {
+      let b=2*r()-1;
+      c.globalAlpha=r()*.9;
+      c.fillStyle=j%3?'#ffac27':'#fff097';
+      c.fillRect(l*b,7.2*(r()*2-1)*sqrt(1-b*b)-1,1.7,1.5)
+    }
+    star(-l*.62,-3,1.9+.52*sin(i+u*3));
+    c.restore()
+  }
+  for(let i=0; i<120; i++) {
+    let f=(r()+t/6)%1,a=r()*T,d=(85+r()*430)*sqrt(f),x=d*cos(a),y=d*sin(a)-90*f;
+    star(x,y,1.65*r()*sin(PI*f)**.6,'#ffaf73')
+  }
+  let dt=t-burst;
+  if(dt>=0&&dt<2)for(let i=0; i<85; i++) {
+    let a=r()*T,d=sqrt(dt)*(100+r()*310);
+    star(d*cos(a),d*sin(a)-dt*48,2*(1-dt/2))
+  }
+  let Y=Math.round(H/2+(base-68)*S);
+  c.save();
+  c.resetTransform();
+  mirror.getContext('2d').drawImage(C,0,0);
+  c.globalCompositeOperation='source-over';
+  for(let j=0; j<H-Y; j+=2) {
+    let f=j/S,dx=S*(sin(f*.47+u*4)*5+sin(f*.153-u*3)*8+(r()-.5)*(.4*f+8));
+    c.globalAlpha=.67*Math.exp(-f/165);
+    let sy=Y-4-f*S*3.3;
+    if(sy>0)c.drawImage(mirror,0,sy,W,3,dx,Y+j,W,2)
+  }
+  c.restore();
+  for(let i=0; i<900; i++) {
+    let y=r()**2*160,x=(r()-.5)*(240+5*y)-70,w=2+r()**3*74;
+    halo(x,base+y,w,.27+r(),y<35?'#acccff':'#ff87ad',r()*.35*(.55+.45*sin(i+u*3)))
+  }
+}
+onpointermove=e=> {
+  tx=e.clientX/innerWidth*2-1;
+  ty=e.clientY/innerHeight*2-1
+};
+onpointerdown=()=>burst=clock;
+document.addEventListener('pointerleave',()=>tx=ty=0);
+onpointerup=e=> {
+  if(e.pointerType==='touch')tx=ty=0
+};
+onkeydown=e=> {
+  if(e.code==='Space')paused=!paused
+};
+let last=0;
+
+function frame(now) {
+  if(!paused) {
+    clock+=Math.min(.09,(now-last)/1000);
+    mx+=(tx-mx)*.08;
+    my+=(ty-my)*.08;
+    draw(clock)
+  }
+  last=now;
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+</script>
+</body>
+</html>
